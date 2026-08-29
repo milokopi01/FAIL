@@ -1,11 +1,11 @@
 {
-  "name": "Sistem Pengurusan Fail Pentadbiran",
+  "name": "Sistem Pengurusan Fail Korporat",
   "short_name": "MyFail",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#e0e5ec",
-  "theme_color": "#1A365D",
-  "description": "Sistem VFS 3D Pengurusan Fail Sekolah diintegrasikan dengan Penjana OPR AI Google Drive",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "description": "Sistem Pengurusan Fail 3D Korporat dengan Integrasi OPR AI Google Drive",
   "icons": [
     {
       "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Google_Drive_logo_%282020%29.svg/512px-Google_Drive_logo_%282020%29.svg.png",
