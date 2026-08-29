@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fail-sekolah-3d-v1';
+const CACHE_NAME = 'fail-korporat-v2';
 const urlsToCache = [
   './',
   './index.html',
@@ -22,15 +22,18 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  // Memintas cache untuk pautan URL API Apps Script 
+  
+  // Memintas fail API external supaya sentiasa segar (live sync)
   if (event.request.url.includes('script.google.com')) return;
 
+  // Mod PWA
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => caches.match('./index.html'))
     );
     return;
   }
+  
   event.respondWith(
     caches.match(event.request).then(response => response || fetch(event.request))
   );
