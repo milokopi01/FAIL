@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Pengurusan Fail & OPR 3D</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root {
+      --bg-color: #e0e5ec;
+      --primary: #1A365D;
+      --shadow-light: rgba(255, 255, 255, 0.7);
+      --shadow-dark: rgba(163, 177, 198, 0.6);
+    }
+    * { box-sizing: border-box; font-family: 'Arial', sans-serif; }
+    body { background: var(--bg-color); margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; }
+
+    /* LAYOUT UTAMA */
+    #appContainer { padding: 20px; max-width: 1200px; margin: 0 auto; }
+    
+    header {
+      background: var(--bg-color);
+      padding: 15px 25px;
+      border-radius: 16px;
+      box-shadow: 9px 9px 16px var(--shadow-dark), -9px -9px 16px var(--shadow-light);
+      margin-bottom: 30px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    header h2 { margin: 0; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+    
+    .toolbar {
+      display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 25px;
+    }
+    .btn-3d {
+      background: var(--bg-color);
+      border: none;
+      padding: 12px 20px;
+      font-size: 14px;
+      font-weight: bold;
+      color: var(--primary);
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 5px 5px 10px var(--shadow-dark), -5px -5px 10px var(--shadow-light);
+      transition: all 0.2s ease;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .btn-3d:active {
+      box-shadow: inset 5px 5px 10px var(--shadow-dark), inset -5px -5px 10px var(--shadow-light);
+    }
+    .btn-3d.action { background: linear-gradient(135deg, #10b981, #059669); color: white; text-shadow: 1px 1px 2px rgba(0,0,0,0.3); box-shadow: 5px 5px 10px rgba(5,150,105,0.4); }
+
+    .breadcrumb { font-size: 14px; color: #555; font-weight: bold; cursor: pointer; }
+    .breadcrumb span:hover { text-decoration: underline; color: var(--primary); }
+
+    /* GRID SISTEM FAIL 3D */
+    .grid-3d {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 30px;
+      padding: 20px;
+    }
+
+    /* CSS 3D UNTUK FOLDER */
+    .item-wrapper {
+      position: relative;
+      perspective: 1000px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .folder-3d {
+      width: 110px; height: 75px;
+      background: linear-gradient(145deg, #4285f4, #3367d6);
+      border-radius: 6px 10px 10px 10px;
+      position: relative;
+      transform: rotateX(15deg) rotateY(-10deg);
+      transform-style: preserve-3d;
+      box-shadow: 8px 10px 15px rgba(0,0,0,0.2), inset 2px 2px 6px rgba(255,255,255,0.3);
+      transition: transform 0.3s, box-shadow 0.3s;
+      cursor: pointer;
+    }
+    .folder-3d::before {
+      content: ''; position: absolute;
+      top: -12px; left: 0; width: 45px; height: 18px;
+      background: #2a56c6;
+      border-radius: 8px 8px 0 0;
+      transform: translateZ(-5px);
+    }
+    .item-wrapper:hover .folder-3d {
+      transform: rotateX(0deg) rotateY(0deg) scale(1.1);
+      box-shadow: 12px 15px 20px rgba(0,0,0,0.3), inset 2px 2px 6px rgba(255,255,255,0.4);
+    }
+
+    /* CSS 3D UNTUK FAIL BIASA */
+    .file-3d {
+      width: 85px; height: 110px;
+      background: linear-gradient(145deg, #ffffff, #f0f0f0);
+      border-radius: 4px;
+      position: relative;
+      transform: rotateX(10deg) rotateY(-5deg);
+      box-shadow: 6px 8px 12px rgba(0,0,0,0.15);
+      transition: all 0.3s;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: #e11d48; font-size: 32px; /* PDF Icon color */
+    }
+    .file-3d::after {
+      content: ''; position: absolute;
+      top: 0; right: 0; border-width: 0 20px 20px 0; border-style: solid;
+      border-color: #e0e5ec var(--bg-color) #e0e5ec #e0e5ec;
+      box-shadow: -2px 2px 4px rgba(0,0,0,0.1);
+    }
+    .item-wrapper:hover .file-3d {
+      transform: rotateX(0deg) rotateY(0deg) scale(1.08);
+      box-shadow: 10px 12px 18px rgba(0,0,0,0.2);
+    }
+
+    .item-name {
+      font-size: 13px; font-weight: bold; color: var(--primary);
+      text-align: center; word-break: break-word; max-width: 100%;
+    }
+
+    /* KAWALAN TINDAKAN (CONTEXT MENU) */
+    .item-actions {
+      position: absolute; top: -10px; right: -10px;
+      display: flex; gap: 5px; opacity: 0; transition: opacity 0.2s;
+    }
+    .item-wrapper:hover .item-actions { opacity: 1; }
+    .btn-icon {
+      background: white; border: none; border-radius: 50%;
+      width: 30px; height: 30px; cursor: pointer;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.2); font-size: 12px;
+    }
+
+    /* LOADER */
+    #loader {
+      position: fixed; inset: 0; background: rgba(224,229,236,0.8);
+      display: none; align-items: center; justify-content: center; z-index: 1000;
+      flex-direction: column; font-weight: bold; color: var(--primary); font-size: 18px;
+    }
+    .spinner {
+      width: 50px; height: 50px; border: 5px solid #ccc;
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: putar 1s linear infinite; margin-bottom: 15px;
+    }
+    @keyframes putar { to { transform: rotate(360deg); } }
+
+    /* OPR VIEW STYLES */
+    #oprView { display: none; background: white; min-height: 100vh; padding: 20px; }
+    .opr-toolbar { background: var(--primary); padding: 10px; border-radius: 8px; display: flex; gap:10px; margin-bottom: 20px;}
+    .opr-toolbar button { background: rgba(255,255,255,0.2); color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer;}
+    .opr-toolbar button:hover { background: rgba(255,255,255,0.4); }
+
+    /* Include some minimal OPR generator layout rules */
+    .a4-page { width: 210mm; min-height: 297mm; background: white; box-shadow: 0 0 15px rgba(0,0,0,0.2); margin: 0 auto; padding: 12mm 15mm; position: relative; }
+    .header { display: flex; align-items: center; border-bottom: 3px double var(--primary); padding-bottom: 6px; margin-bottom: 15px;}
+    .school-info { text-align: center; flex: 1; color: var(--primary); }
+    .school-info h2 { margin: 0; font-size: 15pt; }
+    .school-info p { margin: 2px 0; font-size: 9pt; }
+    .report-title-bar { background: var(--primary); color: white; display: flex; justify-content: space-between; padding: 5px 10px; border-radius: 3px; margin-bottom: 15px; }
+    .text-content { font-size: 11pt; text-align: justify; line-height: 1.5; min-height: 150px; }
+    .bottom-half { display: grid; gap: 10px; margin-top: 20px; border-top: 2px dashed #ccc; padding-top: 15px; grid-template-columns: 1fr 1fr; }
+    .img-wrapper { border: 1px solid #ccc; width: 100%; height: 200px; display: flex; align-items: center; justify-content: center; overflow: hidden;}
+    .img-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+    
+    [contenteditable="true"] { outline: none; border: 1px dashed transparent; }
+    [contenteditable="true"]:hover { border-color: #ccc; }
+  </style>
+
+  <!-- Pustaka Luar: Boleh dimuat terus (Sesuai dengan arahan fail 4) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader">
+    <div class="spinner"></div>
+    <span id="loadText">Sedang menyegerak dengan sistem...</span>
+  </div>
+
+  <!-- VIEWER SISTEM FAIL 3D -->
+  <div id="appContainer">
+    <header>
+      <h2>🗂️ Sistem Pengurusan Fail Pentadbiran 3D</h2>
+      <div class="breadcrumb" id="breadcrumb"></div>
+    </header>
+
+    <div class="toolbar">
+      <button class="btn-3d" onclick="promptCreateFolder()">📁 Tambah Fail/Folder Baru</button>
+      <button class="btn-3d" onclick="document.getElementById('uploadInput').click()">⬆️ Upload Bahan Ke Sini</button>
+      <button class="btn-3d action" onclick="bukaJanaOPR()">📝 Jana OPR Untuk Folder Ini</button>
+      <input type="file" id="uploadInput" style="display:none;" onchange="handleUpload(this.files)">
+    </div>
+
+    <div class="grid-3d" id="fileGrid">
+      <!-- Item rendered here via JS -->
+    </div>
+  </div>
+
+  <!-- VIEWER PENJANA OPR -->
+  <div id="oprView">
+    <div class="opr-toolbar">
+      <button onclick="tutupJanaOPR()">🔙 Batal & Kembali</button>
+      <button onclick="janaTeksAI()" style="background: #f59e0b;">✨ 1. Jana Teks OPR (AI)</button>
+      <button onclick="document.getElementById('gambarOprInput').click()">🖼️ 2. Tambah Gambar</button>
+      <input type="file" id="gambarOprInput" multiple accept="image/*" style="display:none;" onchange="masukGambarOPR(this.files)">
+      <button onclick="simpanOprKeDrive()" style="background: #10b981; margin-left: auto;">💾 3. Simpan OPR ke Folder Ini</button>
+    </div>
+    
+    <div style="margin-bottom: 20px;">
+      <textarea id="promptInput" rows="3" style="width: 100%; padding: 10px; border-radius: 8px;" placeholder="Tulis arahan laporan di sini. Contoh: Laporan Program Gotong Royong Perdana Panitia Matematik."></textarea>
+    </div>
+
+    <!-- Kertas A4 Laporan -->
+    <div class="a4-page" id="kertasOPR">
+      <div class="header">
+        <div class="school-info">
+          <h2 contenteditable="true">NAMA SEKOLAH ANDA</h2>
+          <p contenteditable="true">Alamat Sekolah Anda</p>
+        </div>
+      </div>
+      <div class="report-title-bar">
+        <h3 contenteditable="true">LAPORAN SEHALAMAN (OPR)</h3>
+        <span contenteditable="true">TARIKH: HARI INI</span>
+      </div>
+      <div class="text-content" id="oprText" contenteditable="true">
+        <em>Teks laporan akan dijana di sini... Anda boleh edit secara manual.</em>
+      </div>
+      <div class="bottom-half" id="oprGambarGrid">
+        <!-- Gambar masuk sini -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // TUKAR URL WEB APP APPS SCRIPT ANDA DI SINI
+    // ==========================================
+    const API_URL = "https://script.google.com/macros/s/AKfycbxEwT5uLd2C0V8t6Y6O7N0V8hY_Y5qGvIuK8j3H2H1_L7F-m2Q9U1-jW7jQ/exec"; 
+
+    // --- STATE PENGURUSAN FAIL ---
+    let currentFolderId = null;
+    let breadcrumbs = [{ id: null, name: "Root Utama" }];
+    
+    // --- FUNGSI ASAS UI ---
+    function showLoader(text) {
+      document.getElementById('loadText').innerText = text || "Sedang memproses...";
+      document.getElementById('loader').style.display = 'flex';
+    }
+    function hideLoader() {
+      document.getElementById('loader').style.display = 'none';
+    }
+
+    // --- API PANGGILAN BACKEND ---
+    async function apiCall(action, payload) {
+      payload.action = action;
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+        });
+        return await res.json();
+      } catch (e) {
+        alert("Ralat Rangkaian: Pastikan URL API_URL adalah betul dan ada internet.\n" + e.message);
+        return { success: false };
+      }
+    }
+
+    // --- LOGIK VIRTUAL FILE SYSTEM ---
+    async function loadFolder(folderId, folderName) {
+      showLoader("Memuatkan folder...");
+      const result = await apiCall("getFolderContents", { folderId: folderId });
+      hideLoader();
+      
+      if (result.success) {
+        currentFolderId = result.data.id; // Root folder returned ID
+        
+        // Update breadcrumb array properly
+        if (folderId === null) {
+          breadcrumbs = [{ id: null, name: "Root Utama" }];
+        } else {
+          const index = breadcrumbs.findIndex(b => b.id === folderId);
+          if (index !== -1) breadcrumbs = breadcrumbs.slice(0, index + 1);
+          else breadcrumbs.push({ id: currentFolderId, name: folderName || result.data.name });
+        }
+        
+        renderBreadcrumbs();
+        renderGrid(result.data.items);
+      } else {
+        alert("Gagal memuatkan folder: " + result.error);
+      }
+    }
+
+    function renderBreadcrumbs() {
+      const bar = document.getElementById('breadcrumb');
+      bar.innerHTML = breadcrumbs.map((b, i) => 
+        `<span onclick="loadFolder(${b.id ? `'${b.id}'` : null}, '${b.name}')">${b.name}</span>`
+      ).join(" ➔ ");
+    }
+
+    function renderGrid(items) {
+      const grid = document.getElementById('fileGrid');
+      grid.innerHTML = '';
+      if (items.length === 0) {
+        grid.innerHTML = '<div style="grid-column: 1/-1; color:gray; text-align:center;">Folder ini kosong. Tambah fail atau upload bahan.</div>';
+        return;
+      }
+
+      // Susun folder dahulu, kemudian file
+      items.sort((a,b) => (a.type === 'folder' ? -1 : 1));
+
+      items.forEach(item => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'item-wrapper';
+
+        if (item.type === 'folder') {
+          wrapper.innerHTML = `
+            <div class="folder-3d" onclick="loadFolder('${item.id}', '${item.name}')"></div>
+            <div class="item-name">${item.name}</div>
+            <div class="item-actions">
+              <button class="btn-icon" onclick="renameItem('${item.id}', '${item.name}', true, event)">✎</button>
+              <button class="btn-icon" onclick="deleteItem('${item.id}', true, event)">🗑️</button>
+            </div>
+          `;
+        } else {
+          wrapper.innerHTML = `
+            <div class="file-3d" onclick="window.open('${item.url}', '_blank')">📄</div>
+            <div class="item-name">${item.name}</div>
+            <div class="item-actions">
+              <button class="btn-icon" onclick="renameItem('${item.id}', '${item.name}', false, event)">✎</button>
+              <button class="btn-icon" onclick="deleteItem('${item.id}', false, event)">🗑️</button>
+            </div>
+          `;
+        }
+        grid.appendChild(wrapper);
+      });
+    }
+
+    async function promptCreateFolder() {
+      const nama = prompt("Sila masukkan nama Fail Utama / Sub-folder baru:");
+      if (!nama) return;
+      showLoader("Mencipta folder 3D...");
+      const result = await apiCall("createFolder", { name: nama, parentId: currentFolderId });
+      if (result.success) loadFolder(currentFolderId);
+      else { hideLoader(); alert("Gagal: " + result.error); }
+    }
+
+    async function renameItem(id, oldName, isFolder, e) {
+      e.stopPropagation();
+      const nama = prompt("Nama baharu:", oldName);
+      if (!nama || nama === oldName) return;
+      showLoader("Menamakan semula...");
+      const result = await apiCall("renameItem", { id: id, name: nama, isFolder: isFolder });
+      if (result.success) loadFolder(currentFolderId);
+      else { hideLoader(); alert("Gagal: " + result.error); }
+    }
+
+    async function deleteItem(id, isFolder, e) {
+      e.stopPropagation();
+      if (!confirm("Adakah anda pasti untuk memadam item ini dan membuangnya ke Tong Sampah?")) return;
+      showLoader("Memadam item...");
+      const result = await apiCall("deleteItem", { id: id, isFolder: isFolder });
+      if (result.success) loadFolder(currentFolderId);
+      else { hideLoader(); alert("Gagal: " + result.error); }
+    }
+
+    // --- FUNGSI UPLOAD BAHAN ---
+    async function handleUpload(files) {
+      if (files.length === 0) return;
+      showLoader("Memuat naik bahan ke Google Drive...");
+      
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const base64 = await toBase64(file);
+        await apiCall("uploadBahan", {
+          fileName: file.name,
+          mimeType: file.type,
+          fileData: base64,
+          parentId: currentFolderId
+        });
+      }
+      document.getElementById('uploadInput').value = ""; // reset
+      loadFolder(currentFolderId);
+    }
+
+    function toBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+      });
+    }
+
+
+    // ==========================================
+    // LOGIK PENJANA OPR INTEGRASI
+    // ==========================================
+    function bukaJanaOPR() {
+      document.getElementById('appContainer').style.display = 'none';
+      document.getElementById('oprView').style.display = 'block';
+      document.getElementById('promptInput').value = "";
+      document.getElementById('oprText').innerHTML = "<em>Teks laporan akan dijana di sini...</em>";
+      document.getElementById('oprGambarGrid').innerHTML = "";
+    }
+
+    function tutupJanaOPR() {
+      document.getElementById('oprView').style.display = 'none';
+      document.getElementById('appContainer').style.display = 'block';
+    }
+
+    async function janaTeksAI() {
+      const promptText = document.getElementById('promptInput').value.trim();
+      if (!promptText) return alert("Sila masukkan arahan laporan.");
+      
+      showLoader("Menjana Laporan menggunakan Groq AI...");
+      const result = await apiCall("generate", { prompt: promptText, maxWords: 150 });
+      hideLoader();
+      
+      if (result.success) {
+        document.getElementById('oprText').innerText = result.text;
+      } else {
+        alert("Gagal menjana teks AI: " + result.error);
+      }
+    }
+
+    function masukGambarOPR(files) {
+      const grid = document.getElementById('oprGambarGrid');
+      Array.from(files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const div = document.createElement('div');
+          div.className = 'img-wrapper';
+          div.innerHTML = `<img src="${e.target.result}">`;
+          grid.appendChild(div);
+        }
+        reader.readAsDataURL(file);
+      });
+      document.getElementById('gambarOprInput').value = "";
+    }
+
+    async function simpanOprKeDrive() {
+      if (typeof html2canvas === 'undefined' || !window.jspdf) {
+        alert("Pustaka PDF sedang dimuatkan, sila tunggu sebentar dan cuba lagi.");
+        return;
+      }
+      
+      const page = document.getElementById('kertasOPR');
+      showLoader("Menjana PDF dan memuat naik ke Folder...");
+
+      try {
+        const canvas = await html2canvas(page, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        const dataUrl = canvas.toDataURL('image/jpeg');
+        pdf.addImage(dataUrl, 'JPEG', 0, 0, 210, 297);
+        
+        const blob = pdf.output('blob');
+        const b64 = await toBase64(blob);
+        const namaLaporan = "OPR_" + new Date().getTime() + ".pdf";
+
+        const result = await apiCall("uploadBahan", {
+          fileName: namaLaporan,
+          mimeType: "application/pdf",
+          fileData: b64,
+          parentId: currentFolderId
+        });
+
+        hideLoader();
+        if (result.success) {
+          alert("Laporan OPR berjaya disimpan ke dalam fail pengurusan 3D ini!");
+          tutupJanaOPR();
+          loadFolder(currentFolderId);
+        } else {
+          alert("Ralat memuat naik PDF: " + result.error);
+        }
+      } catch (e) {
+        hideLoader();
+        alert("Ralat PDF: " + e.message);
+      }
+    }
+
+    // Auto-load root folder bila aplikasi dibuka
+    window.onload = () => { loadFolder(null); };
+    
+    // Daftarkan Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(err => console.log('SW Gagal:', err));
+    }
+  </script>
+</body>
+</html>
